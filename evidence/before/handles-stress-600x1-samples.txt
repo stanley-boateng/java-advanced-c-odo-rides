@@ -1,0 +1,9 @@
+﻿   0s handles=73
+   1s handles=2061
+   2s handles=13636
+   3s handles=12485
+   4s handles=24202
+   5s handles=10599
+   6s handles=20990
+   7s handles=18001
+   8s handles=14566
