@@ -81,6 +81,12 @@ the root's `SettlementException`, and that would make a package cycle.
   original settled the day for any command it did not recognise, so a typo paid drivers.
 - Every log reader is opened in try-with-resources, so it is closed whether the file settles or
   fails.
+- `SettlementException` is unchecked. No caller can recover from a bad day's logs: the only
+  right response is to stop and print the message, which an unchecked exception does on its
+  own. A checked exception would force a `throws` clause through every layer for no gain.
+- There is no logging framework, because the program must run with no runtime dependencies.
+  The job reports through its output and its exit code, and a failure names the file and line.
+  SLF4J would be the next step if the job ran unattended on a server.
 
 **Alternative considered.** Skip a bad file or line, settle the rest, and print a warning. I
 did not choose it because that is what the original did, and a warning in a log is exactly how
