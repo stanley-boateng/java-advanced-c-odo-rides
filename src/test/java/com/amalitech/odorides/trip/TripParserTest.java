@@ -52,6 +52,16 @@ class TripParserTest {
   }
 
   @Test
+  void parse_Throws_WhenLineHasTrailingEmptyField() {
+    var sut = new TripParser();
+
+    var result = assertThrows(
+        SettlementException.class, () -> sut.parse("DRIVER_01,T1,STANDARD,100,"));
+
+    assertEquals("Expected 4 fields but found 5", result.getMessage());
+  }
+
+  @Test
   void parse_Throws_WhenFareNotNumeric() {
     var sut = new TripParser();
 

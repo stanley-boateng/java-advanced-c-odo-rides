@@ -147,7 +147,7 @@ behaviour pushes those rules into one shared place.
   threads) now shows 200 of 200 correct, with 30,000 readers opened and 30,000 closed. File
   handles during `stress 600 1` stay flat at about 320, against a peak of about 24,000 before.
   The `run` output is identical to the original's output at one thread, where it was correct.
-- **Unit tests.** 62 tests, with 100% statement and branch coverage of everything except the
+- **Unit tests.** 64 tests, with 100% statement and branch coverage of everything except the
   stress harness, including the `run`, `stress` and `generate` entry point.
   One test can only pass if two files are being settled at the same moment; on one thread it
   fails. That is direct proof the fix did not serialize the work.
@@ -175,6 +175,8 @@ behaviour pushes those rules into one shared place.
 - **The harness has only light tests.** I kept it close to the provided tool.
   - `KnownAnswerTest` checks that the harness catches money moved between drivers, and wrong
     pool fares.
+  - `ReferenceTallyTest` checks that a malformed line stops the reference with its file and
+    line, instead of an index error.
   - `DataGeneratorTest` checks that the generator reproduces the shipped answer, even when run
     twice.
   - `BatchTallyTest` runs `generate` and `stress` end to end.

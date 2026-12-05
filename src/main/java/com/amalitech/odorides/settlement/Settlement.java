@@ -9,7 +9,8 @@ import java.util.TreeMap;
  *
  * @param driverTotals pesewas earned per driver, ordered by driver name
  * @param poolFares full pool fares collected, in pesewas
- * @param noteCount number of distinct pool settlement notes, reported as pool trips
+ * @param noteCount number of distinct pool settlement notes. Each pool trip has its own note
+ *     and a repeated trip stops the day, so this is also the number of pool trips.
  */
 public record Settlement(SortedMap<String, Long> driverTotals, long poolFares, int noteCount) {
 
