@@ -6,13 +6,16 @@ import com.amalitech.odorides.SettlementException;
 public class TripParser {
 
   private static final int FIELD_COUNT = 4;
+  // A negative limit keeps trailing empty fields, so a line with an extra comma is counted as
+  // having an extra field instead of being accepted.
+  private static final int KEEP_TRAILING_EMPTY_FIELDS = -1;
 
   /**
    * Parses a log line, failing on a malformed line, a blank driver or trip ID, an unknown trip
    * type, or a negative fare.
    */
   public Trip parse(String line) {
-    String[] fields = line.split(",");
+    String[] fields = line.split(",", KEEP_TRAILING_EMPTY_FIELDS);
     // The line holds the driver ID, so the message leaves it out. The caller adds file and line.
     if (fields.length != FIELD_COUNT) {
       throw new SettlementException(
