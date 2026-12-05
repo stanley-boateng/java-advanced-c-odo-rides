@@ -1,0 +1,16 @@
+Does run refuse an unknown trip type? (run against a copy of data/, outside the repository)
+
+Setup: a copy of data/ with the line DRIVER_01,T999-01,DELIVERY,1000 appended to trips_150_h20.log
+(line 61). The job must stop, print no totals and exit non-zero.
+
+Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.harness.BatchTally run
+
+Exception in thread "main" com.amalitech.odorides.SettlementException: Could not settle data\trips_150_h20.log
+Caused by: java.util.concurrent.ExecutionException: Worker failed while settling data\trips_150_h20.log
+	... 4 more
+Caused by: com.amalitech.odorides.SettlementException: Could not settle line 61 of data\trips_150_h20.log
+Caused by: com.amalitech.odorides.SettlementException: Unknown trip type: DELIVERY
+	... 7 more
+Caused by: java.lang.IllegalArgumentException: No enum constant com.amalitech.odorides.trip.TripType.DELIVERY
+	... 9 more
+exit code: 1

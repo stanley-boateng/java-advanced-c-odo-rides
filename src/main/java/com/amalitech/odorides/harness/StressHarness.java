@@ -13,7 +13,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.SortedMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Runs the settlement job many times and checks every result against the known correct answer:
@@ -26,7 +25,6 @@ public class StressHarness {
   private static final int DETAILED_RUNS = 10;
 
   private final Path dataDirectory;
-  private final AtomicInteger crashedWorkers = new AtomicInteger();
   private final CountingLogOpener opener = new CountingLogOpener(new FileLogOpener());
   private final StressTally tally = new StressTally();
   private Expected expected;
@@ -37,9 +35,11 @@ public class StressHarness {
   }
 
   public void run(int runs, int threads) throws IOException {
+    if (threads < 1) {
+      throw new IllegalArgumentException("Thread count must be at least 1, was " + threads);
+    }
     expected = Expected.read(dataDirectory.resolve("EXPECTED.txt"));
     expectedDriverTotals = new ReferenceTally().driverTotals(dataDirectory);
-    Thread.setDefaultUncaughtExceptionHandler((thread, e) -> crashedWorkers.incrementAndGet());
     for (int run = 0; run < runs; run++) {
       RunResult result = settleOnce(threads);
       tally.record(result);
@@ -55,18 +55,17 @@ public class StressHarness {
   }
 
   private RunResult settleOnce(int threads) {
-    int crashedBefore = crashedWorkers.get();
     var job = new SettlementJob(
         new LogFileSettler(opener, new TripParser()), dataDirectory, TIMEOUT);
     try {
       Settlement settlement = job.run(threads);
-      return new RunResult(settlement, null, crashedWorkers.get() > crashedBefore);
+      return new RunResult(settlement, null, false);
     } catch (SettlementException e) {
-      crashedWorkers.addAndGet(workerCrashes(e));
-      return new RunResult(null, e, crashedWorkers.get() > crashedBefore);
+      return new RunResult(null, e, workerCrashes(e) > 0);
     }
   }
 
+  // Workers run as futures, so a crash reaches the job, never an uncaught-exception handler.
   // The job reports each worker that threw as an ExecutionException: the first as the cause,
   // any others as suppressed. A timeout or an unreadable directory carries neither.
   private static int workerCrashes(SettlementException failure) {

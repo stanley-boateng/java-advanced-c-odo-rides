@@ -1,10 +1,19 @@
 Output equivalence: original job (one thread) vs fixed job (run, eight threads)
 
-Method: the original src/main/java/BatchTally.java was taken from commit 47a4269 with
-git show, compiled outside the repository together with a small class that calls its
-tally(1) - the one setting where the original is correct - and prints the result with
-the original runOnce() print statements. Both programs were run from the repository root
-on the same data/ and their outputs compared with diff.
+Method: the original src/main/java/BatchTally.java was taken from commit 47a4269,
+compiled outside the repository together with OriginalOneThread.java (saved next to this
+file), which calls the original's tally(1) - the one setting where the original is
+correct - and prints the result with the original runOnce() print statements. Both
+programs were run from the repository root on the same data/ and compared with diff.
+
+To reproduce (Git Bash, from the repository root; ORIG is any folder outside the repo):
+  mkdir -p $ORIG/classes
+  git show 47a4269:src/main/java/BatchTally.java > $ORIG/BatchTally.java
+  javac --release 21 -d $ORIG/classes $ORIG/BatchTally.java evidence/after/OriginalOneThread.java
+  java -cp $ORIG/classes OriginalOneThread > $ORIG/original.txt
+  mvn -q clean package -DskipTests
+  java -cp target/classes com.amalitech.odorides.harness.BatchTally run > $ORIG/fixed.txt
+  diff $ORIG/original.txt $ORIG/fixed.txt
 
 Result: IDENTICAL: no differences
 

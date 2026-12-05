@@ -1,0 +1,16 @@
+Does the harness still see failures? (run against a copy of data/, outside the repository)
+
+Setup: a copy of data/ with one extra entry named trips_999_h99.log that is a folder, not a file.
+The job must fail to read it. The harness's independent reference reads regular files only,
+so its expected totals are unchanged and every run should count as wrong, crashed and failed.
+
+Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.harness.BatchTally stress 5 4
+
+run 0: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
+run 1: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
+run 2: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
+run 3: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
+run 4: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
+--- 5 runs on 4 threads: 5 wrong, 5 with a crashed worker, 5 failed with an exception, 0 correct
+--- log readers opened: 750, closed: 750
+exit code: 0
