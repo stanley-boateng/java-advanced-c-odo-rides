@@ -1,5 +1,7 @@
-package com.amalitech.odorides.harness;
+package com.amalitech.odorides.app;
 
+import com.amalitech.odorides.harness.DataGenerator;
+import com.amalitech.odorides.harness.StressHarness;
 import com.amalitech.odorides.settlement.FileLogOpener;
 import com.amalitech.odorides.settlement.LogFileSettler;
 import com.amalitech.odorides.settlement.SettlementJob;

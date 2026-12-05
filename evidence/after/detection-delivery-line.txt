@@ -3,7 +3,7 @@ Does run refuse an unknown trip type? (run against a copy of data/, outside the 
 Setup: a copy of data/ with the line DRIVER_01,T999-01,DELIVERY,1000 appended to trips_150_h20.log
 (line 61). The job must stop, print no totals and exit non-zero.
 
-Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.harness.BatchTally run
+Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.app.BatchTally run
 
 Exception in thread "main" com.amalitech.odorides.SettlementException: Could not settle data\trips_150_h20.log
 Caused by: java.util.concurrent.ExecutionException: Worker failed while settling data\trips_150_h20.log

@@ -20,15 +20,15 @@ JaCoCo are used only for tests and the coverage report. Sample data is already i
 mvn -q package
 
 # run the job once and print the driver earnings
-java -cp target/classes com.amalitech.odorides.harness.BatchTally run
+java -cp target/classes com.amalitech.odorides.app.BatchTally run
 
 # check the job many times: compares each run with the known correct answer and every
 # driver's total with an independent reference (default 200 runs on 16 threads)
-java -cp target/classes com.amalitech.odorides.harness.BatchTally stress
-java -cp target/classes com.amalitech.odorides.harness.BatchTally stress 500 8     # runs, then threads
+java -cp target/classes com.amalitech.odorides.app.BatchTally stress
+java -cp target/classes com.amalitech.odorides.app.BatchTally stress 500 8     # runs, then threads
 
 # regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes com.amalitech.odorides.harness.BatchTally generate
+java -cp target/classes com.amalitech.odorides.app.BatchTally generate
 
 # run the unit tests and write the coverage report to target/site/jacoco/index.html
 mvn verify

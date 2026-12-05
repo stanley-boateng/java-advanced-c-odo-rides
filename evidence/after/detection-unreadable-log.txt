@@ -4,7 +4,7 @@ Setup: a copy of data/ with one extra entry named trips_999_h99.log that is a fo
 The job must fail to read it. The harness's independent reference reads regular files only,
 so its expected totals are unchanged and every run should count as wrong, crashed and failed.
 
-Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.harness.BatchTally stress 5 4
+Command (from the copy's parent folder): java -cp <repo>/target/classes com.amalitech.odorides.app.BatchTally stress 5 4
 
 run 0: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed
 run 1: failed with an exception: Could not settle data\trips_999_h99.log, a worker thread crashed

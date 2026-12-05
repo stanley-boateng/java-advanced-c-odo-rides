@@ -6,7 +6,7 @@ exits. The before samples (evidence/before/) used the same once-per-second forma
 used for them was not recorded at the time.
 
 $p = Start-Process java -NoNewWindow -PassThru `
-  -ArgumentList '-cp','target/classes','com.amalitech.odorides.harness.BatchTally','stress','600','1' `
+  -ArgumentList '-cp','target/classes','com.amalitech.odorides.app.BatchTally','stress','600','1' `
   -RedirectStandardOutput evidence/after/handles-stress-600x1-out.txt
 $seconds = 0
 $samples = @()
