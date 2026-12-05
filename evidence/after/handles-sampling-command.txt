@@ -1,0 +1,19 @@
+How the file-handle samples in handles-stress-600x1-samples.txt were taken.
+
+Windows 11, PowerShell 5.1, run from the repository root after `mvn -q clean package -DskipTests`.
+The Java process is started, then its Windows handle count is read once per second until it
+exits. The before samples (evidence/before/) used the same once-per-second format; the method
+used for them was not recorded at the time.
+
+$p = Start-Process java -NoNewWindow -PassThru `
+  -ArgumentList '-cp','target/classes','com.amalitech.odorides.app.BatchTally','stress','600','1' `
+  -RedirectStandardOutput evidence/after/handles-stress-600x1-out.txt
+$seconds = 0
+$samples = @()
+while (-not $p.HasExited) {
+  $p.Refresh()
+  $samples += ('{0,4}s handles={1}' -f $seconds, $p.HandleCount)
+  Start-Sleep -Seconds 1
+  $seconds++
+}
+$samples | Set-Content -Encoding utf8 evidence/after/handles-stress-600x1-samples.txt

@@ -1,0 +1,52 @@
+Output equivalence: original job (one thread) vs fixed job (run, eight threads)
+
+Method: the original src/main/java/BatchTally.java was taken from commit 47a4269,
+compiled outside the repository together with OriginalOneThread.java (saved next to this
+file), which calls the original's tally(1) - the one setting where the original is
+correct - and prints the result with the original runOnce() print statements. Both
+programs were run from the repository root on the same data/ and compared with diff.
+
+To reproduce (Git Bash, from the repository root; ORIG is any folder outside the repo):
+  mkdir -p $ORIG/classes
+  git show 47a4269:src/main/java/BatchTally.java > $ORIG/BatchTally.java
+  javac --release 21 -d $ORIG/classes $ORIG/BatchTally.java evidence/after/OriginalOneThread.java
+  java -cp $ORIG/classes OriginalOneThread > $ORIG/original.txt
+  mvn -q clean package -DskipTests
+  java -cp target/classes com.amalitech.odorides.app.BatchTally run > $ORIG/fixed.txt
+  diff $ORIG/original.txt $ORIG/fixed.txt
+
+Result: IDENTICAL: no differences
+
+== Original, tally(1), original print format
+Earnings per driver (pesewas):
+  DRIVER_01: 2603875
+  DRIVER_02: 2803056
+  DRIVER_03: 2679341
+  DRIVER_04: 2558225
+  DRIVER_05: 2557303
+  DRIVER_06: 2698367
+  DRIVER_07: 2757141
+  DRIVER_08: 2688590
+  DRIVER_09: 2898213
+  DRIVER_10: 2478303
+  DRIVER_11: 2619945
+  DRIVER_12: 2618707
+Pool fares collected: 2916834 (662 pool trips)
+Total paid to drivers: 31961066
+
+== Fixed, BatchTally run (8 threads) - evidence/after/run-1.txt
+Earnings per driver (pesewas):
+  DRIVER_01: 2603875
+  DRIVER_02: 2803056
+  DRIVER_03: 2679341
+  DRIVER_04: 2558225
+  DRIVER_05: 2557303
+  DRIVER_06: 2698367
+  DRIVER_07: 2757141
+  DRIVER_08: 2688590
+  DRIVER_09: 2898213
+  DRIVER_10: 2478303
+  DRIVER_11: 2619945
+  DRIVER_12: 2618707
+Pool fares collected: 2916834 (662 pool trips)
+Total paid to drivers: 31961066

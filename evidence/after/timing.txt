@@ -1,0 +1,65 @@
+Timing: is the fix still parallel?
+
+Windows 11, 8 logical cores, OpenJDK 25.0.5. Wall-clock time of the whole process (JVM start,
+200 runs of the job, harness checks), measured with PowerShell Measure-Command, output
+discarded. "Original" is src/main/java/BatchTally.java from commit 47a4269, compiled outside the
+repository (see equivalence.txt). All runs from the repository root on the same data/.
+
+stress 200 16
+
+Measured on the final build, which includes the repeated-trip check and the one-pass merge
+(FileTally.mergeAll).
+
+| Trial | Original | Fixed  |
+|-------|----------|--------|
+| 1     | 3.83 s   | 4.51 s |
+| 2     | 5.46 s   | 5.85 s |
+| 3     | 3.94 s   | 4.20 s |
+
+stress 200 1 and stress 200 8
+
+| Trial | Original, 1 thread | Fixed, 1 thread | Fixed, 8 threads |
+|-------|--------------------|-----------------|------------------|
+| 1     | 4.68 s             | 6.00 s          | 4.03 s           |
+| 2     | 5.45 s             | 6.10 s          | 3.81 s           |
+| 3     | 4.44 s             | 5.87 s          | 3.80 s           |
+
+Reading:
+
+- The fixed job gets faster with more threads: about 6.0 s on 1 thread against about 3.9 s on
+  8 threads and about 4.4 s on 16 (trials 1 and 3; in trial 2 both programs were slow). If
+  correctness came from serializing the work, adding threads would not help.
+  SettlementJobTest.run_SettlesFilesConcurrently checks the same thing directly: it passes only
+  if two files are being settled at the same moment, and fails when run on one thread.
+- The fixed job is slower per run than the original: about 12% at 16 threads, and about 23% on
+  1 thread. The original's multi-threaded runs are not a fair baseline, because crashed
+  workers skip the rest of their file and the job does less work while producing wrong totals.
+  Even on 1 thread, where the original is correct, it never closes a log reader, and the fixed
+  harness also checks every driver's total each run. Which of these accounts for the
+  difference was not measured.
+- In absolute terms the difference is about 2 to 6 milliseconds per settlement of the day's
+  150 files.
+
+Merging the tallies two at a time, as an earlier version did, made stress 200 16 take about
+33 s once each tally also carried its trip IDs: every merge copied the growing day-so-far.
+Merging them in one pass removed that. Timed alternately on the same machine, the final build
+and the build before the repeated-trip check were within noise of each other (1 thread: 11.4
+to 13.4 s against 11.5 to 14.2 s; 16 threads: 5.5 to 6.1 s against 5.7 to 6.3 s, on a busier
+machine than the tables above).
+
+To reproduce (PowerShell, from the repository root, after `mvn -q clean package -DskipTests`;
+$orig is the folder holding the compiled original):
+
+function Measure-Seconds([string]$classPath, [string]$mainClass, [string]$threads) {
+  (Measure-Command { java -cp $classPath $mainClass stress 200 $threads *> $null }).TotalSeconds
+}
+$fixed = 'com.amalitech.odorides.app.BatchTally'
+foreach ($i in 1..3) {
+  "16 threads trial {0}: original {1:N2} s, fixed {2:N2} s" -f $i,
+    (Measure-Seconds $orig 'BatchTally' 16), (Measure-Seconds 'target/classes' $fixed 16)
+}
+foreach ($i in 1..3) {
+  "1 vs 8 trial {0}: original 1 thread {1:N2} s | fixed 1 thread {2:N2} s, fixed 8 threads {3:N2} s" -f $i,
+    (Measure-Seconds $orig 'BatchTally' 1), (Measure-Seconds 'target/classes' $fixed 1),
+    (Measure-Seconds 'target/classes' $fixed 8)
+}
