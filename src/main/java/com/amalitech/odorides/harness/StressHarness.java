@@ -8,11 +8,9 @@ import com.amalitech.odorides.settlement.SettlementJob;
 import com.amalitech.odorides.trip.TripParser;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
-import java.util.SortedMap;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -35,9 +33,6 @@ public class StressHarness {
 
   /** Settles the data directory {@code runs} times on {@code threads} workers and reports. */
   public void run(int runs, int threads) throws IOException {
-    if (threads < 1) {
-      throw new IllegalArgumentException("Thread count must be at least 1, was " + threads);
-    }
     KnownAnswer answer = KnownAnswer.load(dataDirectory);
     var opener = new CountingLogOpener(new FileLogOpener());
     var job = new SettlementJob(
@@ -46,7 +41,7 @@ public class StressHarness {
     for (int run = 0; run < runs; run++) {
       RunResult result = settleOnce(job, threads);
       tally.record(result, answer);
-      if (!result.correct(answer) && tally.takeDetailedReport()) {
+      if (result.wrong(answer) && tally.takeDetailedReport()) {
         out.println("run " + run + ": " + result.describe(answer));
       }
     }
@@ -62,30 +57,6 @@ public class StressHarness {
     }
   }
 
-  private record KnownAnswer(
-      long grandTotal, long poolFares, int noteCount, SortedMap<String, Long> driverTotals) {
-
-    static KnownAnswer load(Path dataDirectory) throws IOException {
-      String[] figures =
-          Files.readString(dataDirectory.resolve("EXPECTED.txt")).trim().split(",");
-      return new KnownAnswer(
-          Long.parseLong(figures[0]),
-          Long.parseLong(figures[1]),
-          Integer.parseInt(figures[2]),
-          new ReferenceTally().driverTotals(dataDirectory));
-    }
-
-    boolean figuresMatch(Settlement settlement) {
-      return settlement.grandTotal() == grandTotal
-          && settlement.poolFares() == poolFares
-          && settlement.noteCount() == noteCount;
-    }
-
-    boolean driverTotalsMatch(Settlement settlement) {
-      return settlement.driverTotals().equals(driverTotals);
-    }
-  }
-
   /** One run's outcome: a settlement, or the failure that stopped it. */
   private record RunResult(Settlement settlement, SettlementException failure) {
 
@@ -97,12 +68,9 @@ public class StressHarness {
       return failed() && workerCrashes(failure) > 0;
     }
 
+    // A crashed worker always fails the run, so a run with a crash is always counted wrong too.
     boolean wrong(KnownAnswer answer) {
       return failed() || !answer.figuresMatch(settlement) || !answer.driverTotalsMatch(settlement);
-    }
-
-    boolean correct(KnownAnswer answer) {
-      return !wrong(answer) && !crashed();
     }
 
     String describe(KnownAnswer answer) {
@@ -142,7 +110,7 @@ public class StressHarness {
       wrong += result.wrong(answer) ? 1 : 0;
       crashed += result.crashed() ? 1 : 0;
       failed += result.failed() ? 1 : 0;
-      correct += result.correct(answer) ? 1 : 0;
+      correct += result.wrong(answer) ? 0 : 1;
     }
 
     /** Returns whether another failed run may be printed in detail, and counts it if so. */
