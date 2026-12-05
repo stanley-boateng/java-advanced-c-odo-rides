@@ -40,10 +40,13 @@ public final class BatchTally {
   void execute(String[] args) throws IOException {
     String command = args.length > 0 ? args[0] : "run";
     switch (command) {
+      case "run" -> settleDay();
       case "generate" -> new DataGenerator(dataDirectory, out).generate();
       case "stress" -> new StressHarness(dataDirectory, out).run(
-          intArgument(args, 1, DEFAULT_STRESS_RUNS), intArgument(args, 2, DEFAULT_STRESS_THREADS));
-      default -> settleDay();
+          countArgument(args, 1, DEFAULT_STRESS_RUNS),
+          countArgument(args, 2, DEFAULT_STRESS_THREADS));
+      default -> throw new IllegalArgumentException(
+          "Unknown command " + command + "; use run, stress [runs] [threads] or generate");
     }
   }
 
@@ -53,7 +56,26 @@ public final class BatchTally {
     new SettlementReport(out).print(job.run(RUN_THREADS));
   }
 
-  private static int intArgument(String[] args, int index, int defaultValue) {
-    return args.length > index ? Integer.parseInt(args[index]) : defaultValue;
+  private static int countArgument(String[] args, int index, int defaultValue) {
+    if (args.length <= index) {
+      return defaultValue;
+    }
+    int count = parseCount(args[index]);
+    if (count < 1) {
+      throw new IllegalArgumentException(invalidCountMessage(args[index]));
+    }
+    return count;
+  }
+
+  private static int parseCount(String text) {
+    try {
+      return Integer.parseInt(text);
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException(invalidCountMessage(text), e);
+    }
+  }
+
+  private static String invalidCountMessage(String text) {
+    return "Expected a whole number of at least 1, was " + text;
   }
 }

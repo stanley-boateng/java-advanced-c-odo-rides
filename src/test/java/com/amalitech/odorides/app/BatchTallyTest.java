@@ -3,6 +3,8 @@ package com.amalitech.odorides.app;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.amalitech.odorides.harness.DataGenerator;
@@ -68,5 +70,39 @@ class BatchTallyTest {
 
     assertTrue(output.toString(UTF_8).contains("--- 2 runs on 16 threads: 0 wrong, "
         + "0 with a crashed worker, 0 failed with an exception, 2 correct"));
+  }
+
+  @Test
+  void execute_RejectsUnknownCommand() {
+    var sut = new BatchTally(dataDirectory, new PrintStream(OutputStream.nullOutputStream()));
+
+    var result = assertThrows(
+        IllegalArgumentException.class, () -> sut.execute(new String[] {"bogus"}));
+
+    assertEquals(
+        "Unknown command bogus; use run, stress [runs] [threads] or generate",
+        result.getMessage());
+  }
+
+  @Test
+  void execute_RejectsRunCount_WhenNotANumber() {
+    var sut = new BatchTally(dataDirectory, new PrintStream(OutputStream.nullOutputStream()));
+
+    var result = assertThrows(
+        IllegalArgumentException.class, () -> sut.execute(new String[] {"stress", "x"}));
+
+    assertAll(
+        () -> assertEquals("Expected a whole number of at least 1, was x", result.getMessage()),
+        () -> assertInstanceOf(NumberFormatException.class, result.getCause()));
+  }
+
+  @Test
+  void execute_RejectsThreadCount_WhenBelowOne() {
+    var sut = new BatchTally(dataDirectory, new PrintStream(OutputStream.nullOutputStream()));
+
+    var result = assertThrows(
+        IllegalArgumentException.class, () -> sut.execute(new String[] {"stress", "5", "0"}));
+
+    assertEquals("Expected a whole number of at least 1, was 0", result.getMessage());
   }
 }
