@@ -27,111 +27,106 @@ public class StressHarness {
 
   private final Path dataDirectory;
   private final PrintStream out;
-  private final CountingLogOpener opener = new CountingLogOpener(new FileLogOpener());
-  private final StressTally tally = new StressTally();
-  private Expected expected;
-  private SortedMap<String, Long> expectedDriverTotals;
 
   public StressHarness(Path dataDirectory, PrintStream out) {
     this.dataDirectory = dataDirectory;
     this.out = out;
   }
 
+  /** Settles the data directory {@code runs} times on {@code threads} workers and reports. */
   public void run(int runs, int threads) throws IOException {
     if (threads < 1) {
       throw new IllegalArgumentException("Thread count must be at least 1, was " + threads);
     }
-    expected = Expected.read(dataDirectory.resolve("EXPECTED.txt"));
-    expectedDriverTotals = new ReferenceTally().driverTotals(dataDirectory);
-    for (int run = 0; run < runs; run++) {
-      RunResult result = settleOnce(threads);
-      tally.record(result);
-      if (!result.correct() && tally.shown++ < DETAILED_RUNS) {
-        out.println("run " + run + ": " + result.describe());
-      }
-    }
-    out.println("--- " + runs + " runs on " + threads + " threads: " + tally.wrong
-        + " wrong, " + tally.crashed + " with a crashed worker, " + tally.failed
-        + " failed with an exception, " + tally.correct + " correct");
-    out.println(
-        "--- log readers opened: " + opener.opened() + ", closed: " + opener.closed());
-  }
-
-  private RunResult settleOnce(int threads) {
+    KnownAnswer answer = KnownAnswer.load(dataDirectory);
+    var opener = new CountingLogOpener(new FileLogOpener());
     var job = new SettlementJob(
         new LogFileSettler(opener, new TripParser()), dataDirectory, TIMEOUT);
+    var tally = new StressTally();
+    for (int run = 0; run < runs; run++) {
+      RunResult result = settleOnce(job, threads);
+      tally.record(result, answer);
+      if (!result.correct(answer) && tally.takeDetailedReport()) {
+        out.println("run " + run + ": " + result.describe(answer));
+      }
+    }
+    out.println(tally.summary(runs, threads));
+    out.println("--- log readers opened: " + opener.opened() + ", closed: " + opener.closed());
+  }
+
+  private static RunResult settleOnce(SettlementJob job, int threads) {
     try {
-      Settlement settlement = job.run(threads);
-      return new RunResult(settlement, null, false);
+      return new RunResult(job.run(threads), null);
     } catch (SettlementException e) {
-      return new RunResult(null, e, workerCrashes(e) > 0);
+      return new RunResult(null, e);
     }
   }
 
-  // Workers run as futures, so a crash reaches the job, never an uncaught-exception handler.
-  // The job reports each worker that threw as an ExecutionException: the first as the cause,
-  // any others as suppressed. A timeout or an unreadable directory carries neither.
-  private static int workerCrashes(SettlementException failure) {
-    int firstWorker = failure.getCause() instanceof ExecutionException ? 1 : 0;
-    long otherWorkers = Arrays.stream(failure.getSuppressed())
-        .filter(ExecutionException.class::isInstance)
-        .count();
-    return firstWorker + (int) otherWorkers;
-  }
+  private record KnownAnswer(
+      long grandTotal, long poolFares, int noteCount, SortedMap<String, Long> driverTotals) {
 
-  private record Expected(long grandTotal, long poolFares, int noteCount) {
+    static KnownAnswer load(Path dataDirectory) throws IOException {
+      String[] figures =
+          Files.readString(dataDirectory.resolve("EXPECTED.txt")).trim().split(",");
+      return new KnownAnswer(
+          Long.parseLong(figures[0]),
+          Long.parseLong(figures[1]),
+          Integer.parseInt(figures[2]),
+          new ReferenceTally().driverTotals(dataDirectory));
+    }
 
-    static Expected read(Path expectedFile) throws IOException {
-      String[] figures = Files.readString(expectedFile).trim().split(",");
-      return new Expected(
-          Long.parseLong(figures[0]), Long.parseLong(figures[1]), Integer.parseInt(figures[2]));
+    boolean figuresMatch(Settlement settlement) {
+      return settlement.grandTotal() == grandTotal
+          && settlement.poolFares() == poolFares
+          && settlement.noteCount() == noteCount;
+    }
+
+    boolean driverTotalsMatch(Settlement settlement) {
+      return settlement.driverTotals().equals(driverTotals);
     }
   }
 
-  private final class RunResult {
-
-    private final Settlement settlement;
-    private final SettlementException failure;
-    private final boolean crashed;
-
-    RunResult(Settlement settlement, SettlementException failure, boolean crashed) {
-      this.settlement = settlement;
-      this.failure = failure;
-      this.crashed = crashed;
-    }
+  /** One run's outcome: a settlement, or the failure that stopped it. */
+  private record RunResult(Settlement settlement, SettlementException failure) {
 
     boolean failed() {
       return failure != null;
     }
 
-    boolean wrong() {
-      return failed() || !figuresMatch() || !driverTotalsMatch();
+    boolean crashed() {
+      return failed() && workerCrashes(failure) > 0;
     }
 
-    boolean correct() {
-      return !wrong() && !crashed;
+    boolean wrong(KnownAnswer answer) {
+      return failed() || !answer.figuresMatch(settlement) || !answer.driverTotalsMatch(settlement);
     }
 
-    private boolean figuresMatch() {
-      return settlement.grandTotal() == expected.grandTotal()
-          && settlement.poolFares() == expected.poolFares()
-          && settlement.noteCount() == expected.noteCount();
+    boolean correct(KnownAnswer answer) {
+      return !wrong(answer) && !crashed();
     }
 
-    private boolean driverTotalsMatch() {
-      return settlement.driverTotals().equals(expectedDriverTotals);
-    }
-
-    String describe() {
-      String crashNote = crashed ? ", a worker thread crashed" : "";
+    String describe(KnownAnswer answer) {
+      String crashNote = crashed() ? ", a worker thread crashed" : "";
       if (failed()) {
         return "failed with an exception: " + failure.getMessage() + crashNote;
       }
-      String driverNote = driverTotalsMatch() ? "" : ", driver totals differ";
-      return "grand " + settlement.grandTotal() + " (expected " + expected.grandTotal()
-          + "), pool fares " + settlement.poolFares() + " (expected " + expected.poolFares()
+      String driverNote = answer.driverTotalsMatch(settlement) ? "" : ", driver totals differ";
+      return "grand " + settlement.grandTotal() + " (expected " + answer.grandTotal()
+          + "), pool fares " + settlement.poolFares() + " (expected " + answer.poolFares()
           + "), pool settlement notes " + settlement.noteCount() + " (expected "
-          + expected.noteCount() + ")" + driverNote + crashNote;
+          + answer.noteCount() + ")" + driverNote + crashNote;
+    }
+
+    // Workers run as futures, so a crash reaches the job, never an uncaught-exception handler.
+    // The job reports each worker that threw as an ExecutionException: the first as the cause,
+    // any others as suppressed. An unreadable directory carries neither; a timeout carries
+    // only the failures of workers that threw before the deadline, as suppressed.
+    private static int workerCrashes(SettlementException failure) {
+      int firstWorker = failure.getCause() instanceof ExecutionException ? 1 : 0;
+      long otherWorkers = Arrays.stream(failure.getSuppressed())
+          .filter(ExecutionException.class::isInstance)
+          .count();
+      return firstWorker + (int) otherWorkers;
     }
   }
 
@@ -141,13 +136,28 @@ public class StressHarness {
     private int crashed;
     private int failed;
     private int correct;
-    private int shown;
+    private int detailedReports;
 
-    void record(RunResult result) {
-      wrong += result.wrong() ? 1 : 0;
-      crashed += result.crashed ? 1 : 0;
+    void record(RunResult result, KnownAnswer answer) {
+      wrong += result.wrong(answer) ? 1 : 0;
+      crashed += result.crashed() ? 1 : 0;
       failed += result.failed() ? 1 : 0;
-      correct += result.correct() ? 1 : 0;
+      correct += result.correct(answer) ? 1 : 0;
+    }
+
+    /** Returns whether another failed run may be printed in detail, and counts it if so. */
+    boolean takeDetailedReport() {
+      if (detailedReports == DETAILED_RUNS) {
+        return false;
+      }
+      detailedReports++;
+      return true;
+    }
+
+    String summary(int runs, int threads) {
+      return "--- " + runs + " runs on " + threads + " threads: " + wrong + " wrong, " + crashed
+          + " with a crashed worker, " + failed + " failed with an exception, " + correct
+          + " correct";
     }
   }
 }
