@@ -32,6 +32,15 @@ class SettlementJobTest {
 
   private static final Duration GENEROUS_TIMEOUT = Duration.ofSeconds(30);
   private static final String VALID_LINE = "D1,T1,STANDARD,1000\n";
+  // Long enough for a slow CI machine; a passing run stops waiting as soon as both have started.
+  private static final Duration PARTNER_WAIT = Duration.ofSeconds(10);
+  private static final int GENERATED_FILES = 40;
+  private static final long SEED = 7;
+  private static final int TRIPS_PER_FILE = 60;
+  private static final int POOL_ONE_IN = 14;
+  private static final int DRIVERS = 12;
+  private static final int MIN_FARE = 1500;
+  private static final int FARE_RANGE = 6000;
 
   @TempDir
   Path dataDirectory;
@@ -39,7 +48,7 @@ class SettlementJobTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 4, 16})
   void run_MatchesSequentialTotals_AtAnyThreadCount(int threads) throws IOException {
-    List<String> lines = writeGeneratedLogs(40);
+    List<String> lines = writeGeneratedLogs(GENERATED_FILES);
     Settlement expected = settleSequentially(lines);
     var sut = new SettlementJob(realSettler(), dataDirectory, GENEROUS_TIMEOUT);
 
@@ -113,6 +122,21 @@ class SettlementJobTest {
   }
 
   @Test
+  void run_KeepsEarlierWorkerFailure_WhenLaterFileTimesOut() throws IOException {
+    writeLog("trips_001.log", VALID_LINE);
+    writeLog("trips_002.log", VALID_LINE);
+    var opener = new BadThenSlowOpener("trips_002.log", Duration.ofSeconds(2));
+    var sut = new SettlementJob(settlerWith(opener), dataDirectory, Duration.ofMillis(200));
+
+    var result = assertThrows(SettlementException.class, () -> sut.run(2));
+
+    assertAll(
+        () -> assertTrue(result.getMessage().contains("timed out")),
+        () -> assertEquals(1, result.getSuppressed().length),
+        () -> assertInstanceOf(ExecutionException.class, result.getSuppressed()[0]));
+  }
+
+  @Test
   void run_Fails_WhenNoLogFiles() {
     var sut = new SettlementJob(realSettler(), dataDirectory, GENEROUS_TIMEOUT);
 
@@ -165,14 +189,14 @@ class SettlementJobTest {
   }
 
   private List<String> writeGeneratedLogs(int fileCount) throws IOException {
-    var random = new Random(7);
+    var random = new Random(SEED);
     List<String> allLines = new ArrayList<>();
     for (int file = 1; file <= fileCount; file++) {
       StringBuilder contents = new StringBuilder();
-      for (int trip = 1; trip <= 60; trip++) {
-        String type = random.nextInt(14) == 0 ? "POOL" : "STANDARD";
+      for (int trip = 1; trip <= TRIPS_PER_FILE; trip++) {
+        String type = random.nextInt(POOL_ONE_IN) == 0 ? "POOL" : "STANDARD";
         String line = String.format("DRIVER_%02d,T%03d-%02d,%s,%d",
-            random.nextInt(12) + 1, file, trip, type, 1500 + random.nextInt(6000));
+            random.nextInt(DRIVERS) + 1, file, trip, type, MIN_FARE + random.nextInt(FARE_RANGE));
         allLines.add(line);
         contents.append(line).append('\n');
       }
@@ -198,7 +222,7 @@ class SettlementJobTest {
     public BufferedReader open(Path logFile) throws IOException {
       bothStarted.countDown();
       try {
-        if (!bothStarted.await(1, TimeUnit.SECONDS)) {
+        if (!bothStarted.await(PARTNER_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
           throw new IOException("The other file was not being settled at the same time");
         }
       } catch (InterruptedException e) {
@@ -218,6 +242,17 @@ class SettlementJobTest {
         throw new InterruptedIOException("Interrupted while opening " + logFile);
       }
       return logWithOneTripNamedAfter(logFile);
+    }
+  }
+
+  private record BadThenSlowOpener(String slowFileName, Duration delay) implements LogOpener {
+
+    @Override
+    public BufferedReader open(Path logFile) throws IOException {
+      if (!logFile.getFileName().toString().equals(slowFileName)) {
+        return new BufferedReader(new StringReader("D1,T9,DELIVERY,1000\n"));
+      }
+      return new SlowOpener(delay).open(logFile);
     }
   }
 }

@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
@@ -56,7 +58,7 @@ public class SettlementJob {
     if (logFiles.isEmpty()) {
       throw new SettlementException("No trip logs found in " + dataDirectory);
     }
-    logFiles.sort(null);
+    logFiles.sort(Comparator.naturalOrder());
     return logFiles;
   }
 
@@ -76,6 +78,7 @@ public class SettlementJob {
   private FileTally mergeResults(List<Path> logFiles, List<Future<FileTally>> results) {
     List<FileTally> tallies = new ArrayList<>();
     SettlementException failure = null;
+    boolean timedOut = false;
     for (int i = 0; i < results.size(); i++) {
       Future<FileTally> result = results.get(i);
       switch (result.state()) {
@@ -83,13 +86,26 @@ public class SettlementJob {
         case FAILED -> failure = recordFailure(failure, logFiles.get(i), result.exceptionNow());
         // invokeAll cancels every task still running at the deadline, so neither success nor
         // failure means the run timed out.
-        default -> throw new SettlementException("Settlement timed out after " + timeout);
+        default -> timedOut = true;
       }
+    }
+    if (timedOut) {
+      throw timeoutKeeping(failure);
     }
     if (failure != null) {
       throw failure;
     }
     return FileTally.mergeAll(tallies);
+  }
+
+  // Files that failed before the deadline still need fixing, so their failures travel with it.
+  private SettlementException timeoutKeeping(SettlementException failure) {
+    var timeoutFailure = new SettlementException("Settlement timed out after " + timeout);
+    if (failure != null) {
+      timeoutFailure.addSuppressed(failure.getCause());
+      Arrays.stream(failure.getSuppressed()).forEach(timeoutFailure::addSuppressed);
+    }
+    return timeoutFailure;
   }
 
   // Worker failures are wrapped as ExecutionException, the type Future.get() reports them as,
