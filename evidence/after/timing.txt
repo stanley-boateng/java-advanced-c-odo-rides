@@ -1,0 +1,37 @@
+Timing: is the fix still parallel?
+
+Windows 11, 8 logical cores, OpenJDK 25.0.5. Wall-clock time of the whole process (JVM start,
+200 runs of the job, harness checks), measured with PowerShell Measure-Command, output
+discarded. "Original" is src/main/java/BatchTally.java from commit 47a4269, compiled outside the
+repository. All runs from the repository root on the same data/.
+
+stress 200 16
+
+| Trial | Original | Fixed  |
+|-------|----------|--------|
+| 1     | 3.55 s   | 4.35 s |
+| 2     | 3.46 s   | 4.20 s |
+| 3     | 3.43 s   | 4.15 s |
+
+stress 200 1 and stress 200 8
+
+| Trial | Original, 1 thread | Fixed, 1 thread | Fixed, 8 threads |
+|-------|--------------------|-----------------|------------------|
+| 1     | 4.75 s             | 7.15 s          | 4.62 s           |
+| 2     | 4.52 s             | 6.86 s          | 4.01 s           |
+| 3     | 4.50 s             | 6.03 s          | 4.01 s           |
+
+Reading:
+
+- The fixed job gets faster with more threads: about 6.7 s on 1 thread against about 4.2 s on
+  8 or 16. If correctness came from serializing the work, adding threads would not help.
+  SettlementJobTest.run_SettlesFilesConcurrently checks the same thing directly: it passes only
+  if two files are being settled at the same moment, and fails when run on one thread.
+- The fixed job is slower per run than the original, about 20% at 16 threads. The original's
+  multi-threaded runs are not a fair baseline, because crashed workers skip the rest of their
+  file and the job does less work while producing wrong totals. Even on 1 thread, where the
+  original is correct, it never closes a log reader (30,000 left open), and the fixed harness
+  also checks every driver's total each run. Which of these accounts for the difference was not
+  measured.
+- In absolute terms the difference is about 4 to 12 milliseconds per settlement of the day's
+  150 files.
