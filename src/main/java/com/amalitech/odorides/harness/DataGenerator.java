@@ -43,7 +43,7 @@ public class DataGenerator {
     for (int file = 0; file < FILES; file++) {
       int hour = file % HOURS + FIRST_HOUR;
       String fileName = String.format("trips_%03d_h%02d.log", file + 1, hour);
-      Files.writeString(dataDirectory.resolve(fileName), day.log(file));
+      Files.writeString(dataDirectory.resolve(fileName), day.logContents(file));
     }
     Files.writeString(dataDirectory.resolve("EXPECTED.txt"),
         day.grandTotal + "," + day.poolFares + "," + day.notes.size() + "\n");
@@ -68,15 +68,15 @@ public class DataGenerator {
     private long grandTotal;
     private long poolFares;
 
-    String log(int file) {
-      StringBuilder log = new StringBuilder();
+    String logContents(int file) {
+      StringBuilder contents = new StringBuilder();
       for (int record = 0; record < RECORDS_PER_FILE; record++) {
         String driver = String.format("DRIVER_%02d", random.nextInt(DRIVERS) + 1);
         String trip = String.format("T%03d-%02d", file + 1, record + 1);
         long fare = MIN_FARE + random.nextInt(FARE_RANGE);
-        log.append(record(driver, trip, fare));
+        contents.append(record(driver, trip, fare));
       }
-      return log.toString();
+      return contents.toString();
     }
 
     private String record(String driver, String trip, long fare) {

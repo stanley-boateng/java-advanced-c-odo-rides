@@ -12,7 +12,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 class DataGeneratorTest {
 
-  private static final Path SHIPPED_DATA = Path.of("data");
+  // Grand total, pool fares and note count of the shipped day, as in data/EXPECTED.txt.
+  private static final String SHIPPED_ANSWER = "31961066,2916834,662\n";
 
   @TempDir
   Path dataDirectory;
@@ -24,8 +25,6 @@ class DataGeneratorTest {
 
     sut.generate();
 
-    assertEquals(
-        Files.readString(SHIPPED_DATA.resolve("EXPECTED.txt")),
-        Files.readString(dataDirectory.resolve("EXPECTED.txt")));
+    assertEquals(SHIPPED_ANSWER, Files.readString(dataDirectory.resolve("EXPECTED.txt")));
   }
 }
