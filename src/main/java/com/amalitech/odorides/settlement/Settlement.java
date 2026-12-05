@@ -18,7 +18,7 @@ public record Settlement(SortedMap<String, Long> driverTotals, long poolFares, i
   }
 
   /** Returns the settlement for a fully merged tally of the day's logs. */
-  public static Settlement from(FileTally tally) {
+  static Settlement from(FileTally tally) {
     return new Settlement(
         new TreeMap<>(tally.driverTotals()), tally.poolFares(), tally.notes().size());
   }

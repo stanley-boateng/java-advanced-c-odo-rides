@@ -8,7 +8,7 @@ import java.nio.file.Path;
  * @param logFile the trip log
  * @param line the line number in {@code logFile}, counted from 1
  */
-public record TripLocation(Path logFile, int line) {
+record TripLocation(Path logFile, int line) {
 
   @Override
   public String toString() {

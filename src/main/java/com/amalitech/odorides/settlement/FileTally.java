@@ -22,13 +22,13 @@ import java.util.Set;
  * @param notes distinct pool settlement notes
  * @param tripLocations where each trip ID was read
  */
-public record FileTally(
+record FileTally(
     Map<String, Long> driverTotals,
     long poolFares,
     Set<String> notes,
     Map<String, TripLocation> tripLocations) {
 
-  public FileTally {
+  FileTally {
     driverTotals = Map.copyOf(driverTotals);
     notes = Set.copyOf(notes);
     tripLocations = Map.copyOf(tripLocations);

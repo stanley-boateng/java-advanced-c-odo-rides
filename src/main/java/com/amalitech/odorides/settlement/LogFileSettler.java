@@ -24,7 +24,7 @@ public class LogFileSettler {
   }
 
   /** Returns the tally of every trip in {@code logFile}. */
-  public FileTally settle(Path logFile) {
+  FileTally settle(Path logFile) {
     try (BufferedReader reader = opener.open(logFile)) {
       return FileTally.of(readTrips(reader, logFile), logFile);
     } catch (IOException e) {
