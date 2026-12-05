@@ -7,6 +7,7 @@ import com.amalitech.odorides.settlement.Settlement;
 import com.amalitech.odorides.settlement.SettlementJob;
 import com.amalitech.odorides.trip.TripParser;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -25,13 +26,15 @@ public class StressHarness {
   private static final int DETAILED_RUNS = 10;
 
   private final Path dataDirectory;
+  private final PrintStream out;
   private final CountingLogOpener opener = new CountingLogOpener(new FileLogOpener());
   private final StressTally tally = new StressTally();
   private Expected expected;
   private SortedMap<String, Long> expectedDriverTotals;
 
-  public StressHarness(Path dataDirectory) {
+  public StressHarness(Path dataDirectory, PrintStream out) {
     this.dataDirectory = dataDirectory;
+    this.out = out;
   }
 
   public void run(int runs, int threads) throws IOException {
@@ -44,13 +47,13 @@ public class StressHarness {
       RunResult result = settleOnce(threads);
       tally.record(result);
       if (!result.correct() && tally.shown++ < DETAILED_RUNS) {
-        System.out.println("run " + run + ": " + result.describe());
+        out.println("run " + run + ": " + result.describe());
       }
     }
-    System.out.println("--- " + runs + " runs on " + threads + " threads: " + tally.wrong
+    out.println("--- " + runs + " runs on " + threads + " threads: " + tally.wrong
         + " wrong, " + tally.crashed + " with a crashed worker, " + tally.failed
         + " failed with an exception, " + tally.correct + " correct");
-    System.out.println(
+    out.println(
         "--- log readers opened: " + opener.opened() + ", closed: " + opener.closed());
   }
 

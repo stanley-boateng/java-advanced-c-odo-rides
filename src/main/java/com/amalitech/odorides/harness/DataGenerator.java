@@ -1,6 +1,7 @@
 package com.amalitech.odorides.harness;
 
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,13 +28,15 @@ public class DataGenerator {
   private static final long POOL_DRIVER_SHARE_PERCENT = 70;
 
   private final Path dataDirectory;
+  private final PrintStream out;
   private final Random random = new Random(SEED);
   private final Set<String> expectedNotes = new HashSet<>();
   private long expectedGrandTotal;
   private long expectedPoolFares;
 
-  public DataGenerator(Path dataDirectory) {
+  public DataGenerator(Path dataDirectory, PrintStream out) {
     this.dataDirectory = dataDirectory;
+    this.out = out;
   }
 
   /** Replaces every log in the data directory and rewrites EXPECTED.txt. */
@@ -47,7 +50,7 @@ public class DataGenerator {
     }
     Files.writeString(dataDirectory.resolve("EXPECTED.txt"),
         expectedGrandTotal + "," + expectedPoolFares + "," + expectedNotes.size() + "\n");
-    System.out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrandTotal
+    out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrandTotal
         + ", pool fares " + expectedPoolFares + ", " + expectedNotes.size()
         + " pool settlement notes.");
   }
