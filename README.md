@@ -13,21 +13,25 @@ what it reports.
 
 ## Running it
 
-Plain Java, no external dependencies. You need JDK 21. Sample data is already in `data/`.
+You need JDK 21 or later and Maven. The program has no runtime dependencies; JUnit 5 and
+JaCoCo are used only for tests and the coverage report. Sample data is already in `data/`.
 
 ```bash
-javac -d target/classes src/main/java/BatchTally.java
+mvn -q package
 
 # run the job once and print the driver earnings
-java -cp target/classes BatchTally run
+java -cp target/classes com.amalitech.odorides.harness.BatchTally run
 
-# reproduce the failures: runs the job many times and compares each result
-# with the known correct answer (default 200 runs on 16 threads)
-java -cp target/classes BatchTally stress
-java -cp target/classes BatchTally stress 500 8     # runs, then threads
+# check the job many times: compares each run with the known correct answer and every
+# driver's total with an independent reference (default 200 runs on 16 threads)
+java -cp target/classes com.amalitech.odorides.harness.BatchTally stress
+java -cp target/classes com.amalitech.odorides.harness.BatchTally stress 500 8     # runs, then threads
 
 # regenerate the sample data (optional; rewrites data/ and the expected answer)
-java -cp target/classes BatchTally generate
+java -cp target/classes com.amalitech.odorides.harness.BatchTally generate
+
+# run the unit tests and write the coverage report to target/site/jacoco/index.html
+mvn verify
 ```
 
 Run `stress` first, before changing anything. It is your evidence: note how many runs
