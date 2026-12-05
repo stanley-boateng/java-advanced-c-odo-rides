@@ -9,11 +9,11 @@ class PoolTripTest {
 
   @Test
   void driverEarnings_TruncatesSeventyPercentShare() {
-    var sut = new PoolTrip("DRIVER_09", "T001-02", 4263);
+    var sut = new PoolTrip("DRIVER_09", "T001-02", 1001);
 
     long result = sut.driverEarnings();
 
-    assertEquals(2984, result);
+    assertEquals(700, result);
   }
 
   @Test

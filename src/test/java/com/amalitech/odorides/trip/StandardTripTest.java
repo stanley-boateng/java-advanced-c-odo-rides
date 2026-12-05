@@ -10,11 +10,11 @@ class StandardTripTest {
 
   @Test
   void driverEarnings_TruncatesEightyPercentShare() {
-    var sut = new StandardTrip("DRIVER_03", "T001-01", 4263);
+    var sut = new StandardTrip("DRIVER_03", "T001-01", 1001);
 
     long result = sut.driverEarnings();
 
-    assertEquals(3410, result);
+    assertEquals(800, result);
   }
 
   @Test
