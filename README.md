@@ -1,15 +1,26 @@
 # Odo Rides: Daily Driver Settlement
 
-Starter repository for the **Java Advanced** applied lab. Read the lab brief
-alongside this repository; it explains the business, what you must deliver, and how
-your work is assessed.
+The settlement job reads the day's trip logs and totals what each driver earned, at
+different shares for standard and pool rides. The original job was unreliable under load:
+totals came out wrong, worker threads crashed without anyone being told, and log files
+were never closed. This repository diagnoses those failures, fixes them without changing
+what the job reports, and proves the fix with the stress harness.
 
-## What this is
+## Where to look
 
-This is the settlement job that reads the day's trip logs and totals what each driver earned, at different shares for standard and pool rides. It passes casual use, but under load it is unreliable: the totals are
-sometimes wrong, now and then it crashes, and it leaks resources the longer it runs.
-Your job is to work out why, fix it properly, and prove it is fixed, without changing
-what it reports.
+- [DIAGNOSIS.md](DIAGNOSIS.md): what was broken, why the failures were intermittent and only
+  appeared under load, and the risks ranked by harm to the business. It was committed before
+  the first code change.
+- [DESIGN.md](DESIGN.md): the key design decisions, how a new trip type such as deliveries
+  can be added without anything being silently missed, and the improvement beyond the brief
+  (a trip ID that appears twice stops the day's settlement).
+- [evidence/before](evidence/before): the original code under the stress harness, plain
+  `run` outputs, and file-handle samples.
+- [evidence/after](evidence/after): the same measurements on the fixed code, plus:
+  - proof that the output matches the original's correct single-thread output
+    (`equivalence.txt`);
+  - timing against the original (`timing.txt`);
+  - checks that the harness still catches failures (`detection-*.txt`).
 
 ## Running it
 
@@ -34,13 +45,5 @@ java -cp target/classes com.amalitech.odorides.app.BatchTally generate
 mvn verify
 ```
 
-Run `stress` first, before changing anything. It is your evidence: note how many runs
-come out wrong, how many had a worker thread crash, and the count of log readers opened
-and closed. Run it again after each fix.
-
-## What to hand in
-
-See the lab brief: DIAGNOSIS.md, committed before your first code change and using the
-stress results as evidence; a corrected version that is right under load, with before and
-after stress results; a short design rationale; and one improvement. You will talk
-through your work in a live review.
+`stress` prints how many runs came out wrong, how many had a worker thread crash, how many
+failed with an error, and how many log readers were opened and closed.
