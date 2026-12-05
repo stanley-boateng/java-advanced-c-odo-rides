@@ -41,7 +41,7 @@ record FileTally(
    * @param trips the file's trips in line order, one per line
    * @throws SettlementException if a trip ID appears more than once
    */
-  public static FileTally of(List<Trip> trips, Path logFile) {
+  static FileTally of(List<Trip> trips, Path logFile) {
     Map<String, Long> driverTotals =
         trips.stream().collect(groupingBy(Trip::driver, summingLong(Trip::driverEarnings)));
     long poolFares = trips.stream().mapToLong(Trip::poolFare).sum();
@@ -58,7 +58,7 @@ record FileTally(
    *     earlier location first
    * @throws SettlementException if a trip ID appears in more than one tally
    */
-  public static FileTally mergeAll(List<FileTally> tallies) {
+  static FileTally mergeAll(List<FileTally> tallies) {
     Map<String, Long> driverTotals = new HashMap<>();
     long poolFares = 0;
     Set<String> notes = new HashSet<>();
