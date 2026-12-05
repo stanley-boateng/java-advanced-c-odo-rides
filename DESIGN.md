@@ -43,6 +43,17 @@ duplicate check.
 **Thread pool.** A fixed pool rather than virtual threads, because the thread count is exactly
 what the stress harness varies to separate concurrency bugs from data bugs.
 
+**Packages.**
+- `trip` turns log lines into trips.
+- `settlement` settles the day. Its internals (`FileTally`, `TripLocation`) are package-private,
+  so nothing outside can depend on them.
+- `harness` holds the stress tooling.
+- `app` holds the entry point.
+
+The entry point is not in `harness`, because `run` is what finance uses to pay drivers, not
+test tooling. It is not in the root package either, because the harness already depends on
+the root's `SettlementException`, and that would make a package cycle.
+
 ## 2. No failure is hidden
 
 **Decisions.**
@@ -50,12 +61,24 @@ what the stress harness varies to separate concurrency bugs from data bugs.
 - Work is submitted with `invokeAll` instead of `execute()`. A worker that throws is recorded
   in its future instead of dying quietly, and the job reads every future. The first failed file
   becomes the error; any other failed files are attached to it, so none is lost.
-- Any failure fails the whole day: an unreadable file, a malformed line, an unknown trip type,
-  a crashed worker, a missed deadline, an empty or missing data folder. The message names the
-  file, and the line where known, and no totals are printed. There is one exception type,
-  `SettlementException`, always carrying what was being done and the original cause.
+- Any failure fails the whole day. That covers:
+  - an unreadable file or a malformed line;
+  - a blank driver or trip ID;
+  - a negative fare, which would take money from the driver. A zero fare is allowed, since a
+    waived fare pays nothing;
+  - an unknown trip type;
+  - a crashed worker or a missed deadline;
+  - an empty or missing data folder.
+
+  The message names the file, and the line where known, and no totals are printed. There is
+  one exception type, `SettlementException`, always carrying what was being done and the
+  original cause. Error messages leave out the driver ID.
 - `invokeAll` is given the one-minute deadline. Work still running at the deadline is
   cancelled and the run fails, instead of the original's half-finished total being reported.
+  Files that had already failed before the deadline are attached to the timeout error, because
+  they still need fixing.
+- The command line rejects an unknown command, and a run or thread count below 1. The
+  original settled the day for any command it did not recognise, so a typo paid drivers.
 - Every log reader is opened in try-with-resources, so it is closed whether the file settles or
   fails.
 
@@ -84,7 +107,7 @@ Adding deliveries is therefore:
 1. Add `DELIVERY` to `TripType`. The build fails immediately. I tried this; the compiler says:
 
    ```
-   TripParser.java:21: error: the switch expression does not cover all possible input values
+   TripParser.java:25: error: the switch expression does not cover all possible input values
    ```
 
 2. Write `DeliveryTrip`, add it to `Trip`'s `permits` list, and create it in that switch. The
@@ -108,19 +131,31 @@ behaviour pushes those rules into one shared place.
   total, pool fares and note count with `EXPECTED.txt` and counts readers opened and closed.
 - **Closing the harness's own gaps.** It now also checks every driver's total against a
   reference computed by a plain loop that shares no code with the classes it checks (otherwise
-  money moved between drivers would pass), counts a run as correct only if it passed every check
-  (the original counted a crashed run with matching figures as correct), and counts worker
-  crashes from the job's error, since crashes no longer reach an uncaught-exception handler.
+  money moved between drivers would pass). It counts a run as correct only if it passed every
+  check; the original counted a crashed run with matching figures as correct. A crash now
+  always fails the run, so a crashed run is always counted wrong. Worker crashes are counted
+  from the job's error, since crashes no longer reach an uncaught-exception handler.
 - **Showing the measurements are not blind.** On a copy of the data with an unreadable log,
   every run counts as wrong, crashed and failed (`detection-unreadable-log.txt`).
 - **Results.** Every configuration from the before evidence (1, 2, 8, 16 five times, 32
   threads) now shows 200 of 200 correct, with 30,000 readers opened and 30,000 closed. File
   handles during `stress 600 1` stay flat at about 320, against a peak of about 24,000 before.
   The `run` output is identical to the original's output at one thread, where it was correct.
-- **Unit tests.** 49 tests, with 100% statement and branch coverage of everything except the
+- **Unit tests.** 62 tests, with 100% statement and branch coverage of everything except the
   stress harness, including the `run`, `stress` and `generate` entry point.
   One test can only pass if two files are being settled at the same moment; on one thread it
   fails. That is direct proof the fix did not serialize the work.
+- **Testing the tests.** In a scratch copy I broke each central rule on purpose and ran the
+  suite. The rules included:
+  - truncating each share;
+  - the duplicate check, closing readers and keeping every failure;
+  - the deadline and running in parallel;
+  - the input checks.
+
+  Every break failed at least one test. The two shares use a fare of 1001, where truncating
+  (800, 700) and rounding (801, 701) give different answers. The only break no test catches is
+  `run` reading a folder other than the one it is given. That can't go wrong today, because
+  the program always passes `data/`.
 
 ## 5. Trade-offs I accepted
 
@@ -131,9 +166,19 @@ behaviour pushes those rules into one shared place.
   faster with more threads. The original is not a fair baseline, since it skipped work when
   workers crashed and never closed a file; I have not measured how much of the difference
   each cause accounts for.
-- **The harness itself has no unit tests.** I kept it close to the provided tool and checked it
-  through its results, including the detection run. It is the code that decides "correct", so
-  testing it would be the next step.
+- **The harness has only light tests.** I kept it close to the provided tool.
+  - `KnownAnswerTest` checks that the harness catches money moved between drivers, and wrong
+    pool fares.
+  - `DataGeneratorTest` checks that the generator reproduces the shipped answer, even when run
+    twice.
+  - `BatchTallyTest` runs `generate` and `stress` end to end.
+
+  How it counts runs is checked through its results, including the detection run.
+- **Pool notes are built in full but only counted.** Each pool trip still produces its note
+  text, but the report only prints how many there are ("(N pool trips)"). I kept it because it
+  is how the original arrives at that figure. Now that a repeated trip stops the day, the
+  count always equals the number of pool trips, so replacing the notes with a plain count would
+  be a safe simplification later.
 
 ## 6. Improvement beyond the brief: a repeated trip stops the day
 
