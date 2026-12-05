@@ -90,7 +90,7 @@ public class SettlementJob {
       }
     }
     if (timedOut) {
-      throw timeoutKeeping(failure);
+      throw timeoutWithEarlierFailures(failure);
     }
     if (failure != null) {
       throw failure;
@@ -99,7 +99,7 @@ public class SettlementJob {
   }
 
   // Files that failed before the deadline still need fixing, so their failures travel with it.
-  private SettlementException timeoutKeeping(SettlementException failure) {
+  private SettlementException timeoutWithEarlierFailures(SettlementException failure) {
     var timeoutFailure = new SettlementException("Settlement timed out after " + timeout);
     if (failure != null) {
       timeoutFailure.addSuppressed(failure.getCause());
