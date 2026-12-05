@@ -1,0 +1,24 @@
+Does the job refuse a day whose logs repeat a trip? (run against a copy of data/, outside the repository)
+
+Setup: a copy of data/ in which line 5 of trips_001_h06.log was appended to trips_002_h07.log,
+so trip T001-05 appears twice, as it would if a log line were delivered twice:
+
+  DRIVER_01,T001-05,STANDARD,3792
+
+To reproduce (Git Bash, from the repository root; COPY is any folder outside the repo, ORIG is
+the folder holding the compiled original, see equivalence.txt):
+  mkdir -p $COPY && cp -r data $COPY/data
+  sed -n 5p $COPY/data/trips_001_h06.log >> $COPY/data/trips_002_h07.log
+  mvn -q clean package -DskipTests
+  cd $COPY && java -cp <repo>/target/classes com.amalitech.odorides.harness.BatchTally run
+  cd $COPY && java -cp $ORIG/classes OriginalOneThread
+
+== Fixed, BatchTally run (8 threads)
+Nothing on standard output, exit code 1. Standard error, first line:
+Exception in thread "main" com.amalitech.odorides.SettlementException: Trip T001-05 appears twice: line 5 of data\trips_001_h06.log and line 61 of data\trips_002_h07.log
+
+== Original, tally(1), where it is otherwise correct
+Exit code 0. It pays the trip twice and reports the day as normal:
+  DRIVER_01: 2606908          (correct day: 2603875, so 3033 = 3792 * 80 / 100 paid twice)
+Pool fares collected: 2916834 (662 pool trips)
+Total paid to drivers: 31964099   (correct day: 31961066)

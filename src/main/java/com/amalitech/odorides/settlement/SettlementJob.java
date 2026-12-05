@@ -74,12 +74,12 @@ public class SettlementJob {
   }
 
   private FileTally mergeResults(List<Path> logFiles, List<Future<FileTally>> results) {
-    FileTally merged = FileTally.EMPTY;
+    List<FileTally> tallies = new ArrayList<>();
     SettlementException failure = null;
     for (int i = 0; i < results.size(); i++) {
       Future<FileTally> result = results.get(i);
       switch (result.state()) {
-        case SUCCESS -> merged = merged.merge(result.resultNow());
+        case SUCCESS -> tallies.add(result.resultNow());
         case FAILED -> failure = recordFailure(failure, logFiles.get(i), result.exceptionNow());
         // invokeAll cancels every task still running at the deadline, so neither success nor
         // failure means the run timed out.
@@ -89,7 +89,7 @@ public class SettlementJob {
     if (failure != null) {
       throw failure;
     }
-    return merged;
+    return FileTally.mergeAll(tallies);
   }
 
   // Worker failures are wrapped as ExecutionException, the type Future.get() reports them as,

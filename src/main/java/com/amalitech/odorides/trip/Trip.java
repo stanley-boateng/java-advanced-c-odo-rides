@@ -11,6 +11,9 @@ public sealed interface Trip permits StandardTrip, PoolTrip {
   /** Returns the driver who made the trip. */
   String driver();
 
+  /** Returns the trip's ID, which must appear only once in a day's logs. */
+  String tripId();
+
   /** Returns the driver's share of the fare in pesewas, truncated for this trip alone. */
   long driverEarnings();
 

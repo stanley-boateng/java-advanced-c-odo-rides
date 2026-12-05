@@ -88,6 +88,20 @@ class SettlementJobTest {
   }
 
   @Test
+  void run_FailsNamingBothLogs_WhenTripIdInTwoLogs() throws IOException {
+    writeLog("trips_001.log", VALID_LINE);
+    writeLog("trips_002.log", "D2,T5,STANDARD,2000\nD3,T1,POOL,3000\n");
+    var sut = new SettlementJob(realSettler(), dataDirectory, GENEROUS_TIMEOUT);
+
+    var result = assertThrows(SettlementException.class, () -> sut.run(2));
+
+    assertEquals(
+        "Trip T1 appears twice: line 1 of " + dataDirectory.resolve("trips_001.log")
+            + " and line 2 of " + dataDirectory.resolve("trips_002.log"),
+        result.getMessage());
+  }
+
+  @Test
   void run_FailsAfterTimeout() throws IOException {
     writeLog("trips_001.log", VALID_LINE);
     var sut = new SettlementJob(
@@ -170,11 +184,12 @@ class SettlementJobTest {
   private Settlement settleSequentially(List<String> lines) {
     var parser = new TripParser();
     List<Trip> trips = lines.stream().map(parser::parse).toList();
-    return Settlement.from(FileTally.of(trips));
+    return Settlement.from(FileTally.of(trips, Path.of("all_trips.log")));
   }
 
-  private static BufferedReader validLog() {
-    return new BufferedReader(new StringReader(VALID_LINE));
+  private static BufferedReader logWithOneTripNamedAfter(Path logFile) {
+    String line = "D1," + logFile.getFileName() + ",STANDARD,1000\n";
+    return new BufferedReader(new StringReader(line));
   }
 
   private record WaitForEachOtherOpener(CountDownLatch bothStarted) implements LogOpener {
@@ -189,7 +204,7 @@ class SettlementJobTest {
       } catch (InterruptedException e) {
         throw new InterruptedIOException("Interrupted while waiting for the other file");
       }
-      return validLog();
+      return logWithOneTripNamedAfter(logFile);
     }
   }
 
@@ -202,7 +217,7 @@ class SettlementJobTest {
       } catch (InterruptedException e) {
         throw new InterruptedIOException("Interrupted while opening " + logFile);
       }
-      return validLog();
+      return logWithOneTripNamedAfter(logFile);
     }
   }
 }

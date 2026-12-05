@@ -12,7 +12,8 @@ class SettlementTest {
 
   @Test
   void from_SortsDriversByName() {
-    var tally = new FileTally(Map.of("DRIVER_02", 200L, "DRIVER_01", 100L), 0, Set.of());
+    var tally =
+        new FileTally(Map.of("DRIVER_02", 200L, "DRIVER_01", 100L), 0, Set.of(), Map.of());
 
     Settlement result = Settlement.from(tally);
 
@@ -30,7 +31,7 @@ class SettlementTest {
 
   @Test
   void from_CountsDistinctNotes() {
-    var tally = new FileTally(Map.of(), 0, Set.of("first note", "second note"));
+    var tally = new FileTally(Map.of(), 0, Set.of("first note", "second note"), Map.of());
 
     Settlement result = Settlement.from(tally);
 

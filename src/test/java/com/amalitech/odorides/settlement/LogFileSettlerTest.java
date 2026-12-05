@@ -31,8 +31,23 @@ class LogFileSettlerTest {
 
     assertEquals(
         new FileTally(Map.of("D1", 2900L, "D2", 1600L), 3000,
-            Set.of("Pool trip T3 for D1: fare 3000, driver share 70%")),
+            Set.of("Pool trip T3 for D1: fare 3000, driver share 70%"),
+            Map.of("T1", new TripLocation(LOG_FILE, 1), "T2", new TripLocation(LOG_FILE, 2),
+                "T3", new TripLocation(LOG_FILE, 3))),
         result);
+  }
+
+  @Test
+  void settle_NamesBothLines_WhenTripIdRepeats() {
+    var sut = new LogFileSettler(
+        new FakeLogOpener("D1,T1,STANDARD,1000\nD2,T2,STANDARD,2000\nD3,T1,POOL,3000\n"),
+        new TripParser());
+
+    var result = assertThrows(SettlementException.class, () -> sut.settle(LOG_FILE));
+
+    assertEquals(
+        "Trip T1 appears twice: line 1 of trips_001.log and line 3 of trips_001.log",
+        result.getMessage());
   }
 
   @Test
