@@ -6,6 +6,8 @@ package com.amalitech.odorides;
  */
 public class SettlementException extends RuntimeException {
 
+  private static final long serialVersionUID = 1L;
+
   public SettlementException(String message) {
     super(message);
   }
