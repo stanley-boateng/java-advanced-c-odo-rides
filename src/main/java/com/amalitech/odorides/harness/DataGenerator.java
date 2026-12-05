@@ -29,29 +29,26 @@ public class DataGenerator {
 
   private final Path dataDirectory;
   private final PrintStream out;
-  private final Random random = new Random(SEED);
-  private final Set<String> expectedNotes = new HashSet<>();
-  private long expectedGrandTotal;
-  private long expectedPoolFares;
 
   public DataGenerator(Path dataDirectory, PrintStream out) {
     this.dataDirectory = dataDirectory;
     this.out = out;
   }
 
-  /** Replaces every log in the data directory and rewrites EXPECTED.txt. */
+  /** Replaces every log in the data directory and rewrites EXPECTED.txt. Safe to call again. */
   public void generate() throws IOException {
     Files.createDirectories(dataDirectory);
     deleteExistingLogs();
+    var day = new GeneratedDay();
     for (int file = 0; file < FILES; file++) {
       int hour = file % HOURS + FIRST_HOUR;
       String fileName = String.format("trips_%03d_h%02d.log", file + 1, hour);
-      Files.writeString(dataDirectory.resolve(fileName), generateLog(file));
+      Files.writeString(dataDirectory.resolve(fileName), day.log(file));
     }
     Files.writeString(dataDirectory.resolve("EXPECTED.txt"),
-        expectedGrandTotal + "," + expectedPoolFares + "," + expectedNotes.size() + "\n");
-    out.println("Generated " + FILES + " files. Expected: grand total " + expectedGrandTotal
-        + ", pool fares " + expectedPoolFares + ", " + expectedNotes.size()
+        day.grandTotal + "," + day.poolFares + "," + day.notes.size() + "\n");
+    out.println("Generated " + FILES + " files. Expected: grand total " + day.grandTotal
+        + ", pool fares " + day.poolFares + ", " + day.notes.size()
         + " pool settlement notes.");
   }
 
@@ -63,26 +60,35 @@ public class DataGenerator {
     }
   }
 
-  private String generateLog(int file) {
-    StringBuilder log = new StringBuilder();
-    for (int record = 0; record < RECORDS_PER_FILE; record++) {
-      String driver = String.format("DRIVER_%02d", random.nextInt(DRIVERS) + 1);
-      String trip = String.format("T%03d-%02d", file + 1, record + 1);
-      long fare = MIN_FARE + random.nextInt(FARE_RANGE);
-      log.append(generateRecord(driver, trip, fare));
-    }
-    return log.toString();
-  }
+  /** One generated day: the seeded draws and the expected answer they add up to. */
+  private static final class GeneratedDay {
 
-  private String generateRecord(String driver, String trip, long fare) {
-    if (random.nextInt(POOL_ONE_IN) == 0) {
-      expectedGrandTotal += fare * POOL_DRIVER_SHARE_PERCENT / 100;
-      expectedPoolFares += fare;
-      expectedNotes.add(
-          "Pool trip " + trip + " for " + driver + ": fare " + fare + ", driver share 70%");
-      return driver + "," + trip + ",POOL," + fare + "\n";
+    private final Random random = new Random(SEED);
+    private final Set<String> notes = new HashSet<>();
+    private long grandTotal;
+    private long poolFares;
+
+    String log(int file) {
+      StringBuilder log = new StringBuilder();
+      for (int record = 0; record < RECORDS_PER_FILE; record++) {
+        String driver = String.format("DRIVER_%02d", random.nextInt(DRIVERS) + 1);
+        String trip = String.format("T%03d-%02d", file + 1, record + 1);
+        long fare = MIN_FARE + random.nextInt(FARE_RANGE);
+        log.append(record(driver, trip, fare));
+      }
+      return log.toString();
     }
-    expectedGrandTotal += fare * STANDARD_DRIVER_SHARE_PERCENT / 100;
-    return driver + "," + trip + ",STANDARD," + fare + "\n";
+
+    private String record(String driver, String trip, long fare) {
+      if (random.nextInt(POOL_ONE_IN) == 0) {
+        grandTotal += fare * POOL_DRIVER_SHARE_PERCENT / 100;
+        poolFares += fare;
+        notes.add("Pool trip " + trip + " for " + driver + ": fare " + fare
+            + ", driver share " + POOL_DRIVER_SHARE_PERCENT + "%");
+        return driver + "," + trip + ",POOL," + fare + "\n";
+      }
+      grandTotal += fare * STANDARD_DRIVER_SHARE_PERCENT / 100;
+      return driver + "," + trip + ",STANDARD," + fare + "\n";
+    }
   }
 }
