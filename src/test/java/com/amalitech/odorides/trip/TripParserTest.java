@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.amalitech.odorides.SettlementException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TripParserTest {
 
@@ -40,13 +42,13 @@ class TripParserTest {
   }
 
   @Test
-  void parse_Throws_WhenFieldMissing() {
+  void parse_LeavesDriverOutOfMessage_WhenFieldMissing() {
     var sut = new TripParser();
 
     var result = assertThrows(
         SettlementException.class, () -> sut.parse("DRIVER_01,T1,STANDARD"));
 
-    assertTrue(result.getMessage().contains("4 fields"));
+    assertEquals("Expected 4 fields but found 3", result.getMessage());
   }
 
   @Test
@@ -68,5 +70,46 @@ class TripParserTest {
     var result = assertThrows(SettlementException.class, () -> sut.parse(""));
 
     assertTrue(result.getMessage().contains("4 fields"));
+  }
+
+  @Test
+  void parse_Throws_WhenFareNegative() {
+    var sut = new TripParser();
+
+    var result = assertThrows(
+        SettlementException.class, () -> sut.parse("DRIVER_01,T1,STANDARD,-1"));
+
+    assertEquals("Fare must not be negative: -1", result.getMessage());
+  }
+
+  @Test
+  void parse_AcceptsZeroFare() {
+    var sut = new TripParser();
+
+    Trip result = sut.parse("DRIVER_01,T1,STANDARD,0");
+
+    assertEquals(new StandardTrip("DRIVER_01", "T1", 0), result);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "  "})
+  void parse_Throws_WhenDriverBlank(String driver) {
+    var sut = new TripParser();
+
+    var result = assertThrows(
+        SettlementException.class, () -> sut.parse(driver + ",T1,STANDARD,100"));
+
+    assertEquals("Driver ID is blank", result.getMessage());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "  "})
+  void parse_Throws_WhenTripIdBlank(String tripId) {
+    var sut = new TripParser();
+
+    var result = assertThrows(
+        SettlementException.class, () -> sut.parse("DRIVER_01," + tripId + ",STANDARD,100"));
+
+    assertEquals("Trip ID is blank", result.getMessage());
   }
 }
